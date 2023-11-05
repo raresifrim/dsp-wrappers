@@ -3,7 +3,6 @@
 //followed by another addition of the accumulated carry from the previous operation -> {NEW_CARRY, S} = A*B + C + PREV_CARRY
 //implemented using only DSPs and delay registers (FFs, SRLs); uses only a LUT2 for a bool gate that controls when to load the next carry
 //operates on 64bit words  
-
 module maddcarry64(input clk,
                    input ce,
                    input sclr,
@@ -20,13 +19,13 @@ module maddcarry64(input clk,
     wire start_carry;
     wire Q;
     
-    //we need the SRL32 primitive as we have to wait for 19(>16) cycles
+    //we need the SRL32 primitive as we have to wait for 20(>16) cycles
     SRLC32E #(
       .INIT(32'h00000000) // Initial Value of Shift Register
     ) SRLC32E_inst (
       .Q(Q),     // SRL data output
       .Q31(), // SRL cascade output pin
-      .A(5'b10001),     // 5-bit shift depth select input
+      .A(5'b10010),     // 5-bit shift depth select input
       .CE(ce),   // Clock enable input
       .CLK(clk), // Clock input
       .D(ap_start)      // SRL data input
@@ -71,13 +70,13 @@ module maddcarry64(input clk,
                    CARRY_REG_high);
   
     
-    wire DSP_CARRY;
-    wire [47:0] DSP1_P, DSP2_P; 
+    wire [3:0] DSP_CARRY;
+    wire [47:0] DSP_POUT1, DSP_POUT2; 
     wire [63:0] P_delayed;
     
     delay_line#(.WIDTH(64),.LENGTH(1)) delayP(
                    clk, ce,
-                   {DSP2_P[15:0], DSP1_P},
+                   {DSP_POUT2[15:0], DSP_POUT1},
                    P_delayed);
   
     assign P = P_delayed;
@@ -105,7 +104,7 @@ module maddcarry64(input clk,
       // Cascade outputs: Cascade Ports
       .ACOUT(),                   // 30-bit output: A port cascade
       .BCOUT(),                   // 18-bit output: B cascade
-      .CARRYCASCOUT(DSP_CARRY),     // 1-bit output: Cascade carry
+      .CARRYCASCOUT(),     // 1-bit output: Cascade carry
       .MULTSIGNOUT(),       // 1-bit output: Multiplier sign cascade
       .PCOUT(),                   // 48-bit output: Cascade output
       // Control outputs: Control Inputs/Status Bits
@@ -114,8 +113,8 @@ module maddcarry64(input clk,
       .PATTERNDETECT(),   // 1-bit output: Pattern detect
       .UNDERFLOW(),           // 1-bit output: Underflow in add/acc
       // Data outputs: Data Ports
-      .CARRYOUT(),             // 4-bit output: Carry
-      .P(DSP1_P),                           // 48-bit output: Primary data
+      .CARRYOUT(DSP_CARRY),             // 4-bit output: Carry
+      .P(DSP_POUT1),                           // 48-bit output: Primary data
       .XOROUT(),                 // 8-bit output: XOR data
       // Cascade inputs: Cascade Ports
       .ACIN(30'b0),                     // 30-bit input: A cascade data
@@ -133,7 +132,7 @@ module maddcarry64(input clk,
       .A(S[47:18]),                           // 30-bit input: A data
       .B(S[17:0]),                           // 18-bit input: B data
       .C(CARRY_REG[47:0]),                           // 48-bit input: C data
-      .CARRYIN(DSP2_P[16]),               // 1-bit input: Carry-in
+      .CARRYIN(DSP_POUT2[16]),               // 1-bit input: Carry-in
       .D(27'b0),                           // 27-bit input: D data
       // Reset/Clock Enable inputs: Reset/Clock Enable Inputs
       .CEA1(1'b0),                     // 1-bit input: Clock enable for 1st stage AREG
@@ -194,17 +193,17 @@ module maddcarry64(input clk,
       .UNDERFLOW(),           // 1-bit output: Underflow in add/acc
       // Data outputs: Data Ports
       .CARRYOUT(),             // 4-bit output: Carry
-      .P(DSP2_P),                           // 48-bit output: Primary data
+      .P(DSP_POUT2),                           // 48-bit output: Primary data
       .XOROUT(),                 // 8-bit output: XOR data
       // Cascade inputs: Cascade Ports
       .ACIN(30'b0),                     // 30-bit input: A cascade data
       .BCIN(18'b0),                     // 18-bit input: B cascade
-      .CARRYCASCIN(DSP_CARRY),       // 1-bit input: Cascade carry
+      .CARRYCASCIN(),       // 1-bit input: Cascade carry
       .MULTSIGNIN(1'b0),         // 1-bit input: Multiplier sign cascade
       .PCIN(48'b0),                     // 48-bit input: P cascade
       // Control inputs: Control Inputs/Status Bits
       .ALUMODE(4'b0000),               // 4-bit input: ALU control
-      .CARRYINSEL(3'b010),         // 3-bit input: Carry select
+      .CARRYINSEL(3'b000),         // 3-bit input: Carry select
       .CLK(clk),                       // 1-bit input: Clock
       .INMODE(5'b0),                 // 5-bit input: INMODE control
       .OPMODE(9'b000110011),                 // 9-bit input: Operation mode
@@ -212,7 +211,7 @@ module maddcarry64(input clk,
       .A(30'b0),                           // 30-bit input: A data
       .B({2'b0, S[63:48]}),                           // 18-bit input: B data
       .C({32'b0, CARRY_REG_high}),                           // 48-bit input: C data
-      .CARRYIN(1'b0),               // 1-bit input: Carry-in
+      .CARRYIN(DSP_CARRY[3]),               // 1-bit input: Carry-in
       .D(27'b0),                           // 27-bit input: D data
       // Reset/Clock Enable inputs: Reset/Clock Enable Inputs
       .CEA1(ce),                     // 1-bit input: Clock enable for 1st stage AREG
@@ -242,3 +241,4 @@ module maddcarry64(input clk,
 
     
 endmodule     
+    
